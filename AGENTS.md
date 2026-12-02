@@ -57,8 +57,7 @@ Main -> GamePanel (Swing Timer, 16 ms ~= 60 fps)
 - Input is a `Set<String>` of pressed keys; arrow keys set aim and auto-fire
   while held; **Space** dashes once per key press; right mouse performs a
   directional melee attack.
-- `Dungeon` is index-based: `currentRoomIndex = 1` at startup (room 1); index 0
-  is the item gallery to its left.
+- Room 1 is the starting room at dungeon index 0.
 
 ## File map
 
@@ -66,17 +65,18 @@ Main -> GamePanel (Swing Timer, 16 ms ~= 60 fps)
 | --- | --- |
 | `Main.java` | Creates the Swing frame and `GamePanel`. |
 | `GamePanel.java` | Game loop, keyboard/mouse bindings, HUD text/bars, room label, item info. |
-| `Dungeon.java` | Builds the room list (gallery + 15 rooms), handles door transitions and room bookkeeping. |
+| `Dungeon.java` | Builds the room list (16 rooms), handles door transitions and room bookkeeping. |
 | `Room.java` | Per-room simulation and drawing: 16 px A* grid for enemies, church props and obstacle collisions, shots, items, poison, and prerendered background; also updates Antonio and enemy shots. |
-| `RoomType.java` | `NORMAL`, `TREASURE`, `GALLERY` (+ display names). |
+| `RoomType.java` | `NORMAL`, `TREASURE`, `BOSS` (+ display names). |
 | `GameEntity.java` | Base: center position `x/y`, `width/height`, `setPosition`, abstract `update`/`draw`. |
 | `CharacterEntity.java` | Health, max health, heal, move speed, damage, attack speed, movement clamping, stat mutations with validation. |
 | `PlayerCharacter.java` | Player stats/actions: shooting, dash, melee, drone, cat, slash visuals. |
 | `Gilberto.java` | Enemy: chases via `Room.getNextWaypoint`, contact damage, sleep/root status, shot handling. |
+| `Headmaster.java` | Teleporting Gilberto variant in room 16 with 4,200 HP, alternating radial volleys and gapped bullet curtains. After each curtain he jumps to the marked spot unless rooted. Volleys fire every 1.2 s, then every 0.9 s with denser rings at half health. Defeat opens the victory screen. Retry or Enter rebuilds the dungeon. |
 | `Antonio.java` | Ranged enemy: 1-3 per normal room, random spawn positions, approaches beyond firing range, no contact damage. |
 | `EnemyShot.java` | Antonio's projectile: deals damage to the player and disappears outside the room. |
 | `Shot.java` | Projectile: velocity, size, syringe/sleep/root flags, sprite drawing (`syringe` drawn pink). |
-| `SchoolItem.java` | Abstract item + 29 nested item classes, rarity, stat modifiers, special effects, random pools. |
+| `SchoolItem.java` | Abstract item + 36 nested item classes, rarity, stat modifiers, special effects, random pools. |
 | `CompanionCat.java` | Familiar that follows the player and melees nearby enemies (not a `GameEntity`). |
 | `DroneFamiliar.java` | Orbiting familiar that shoots the nearest enemy (not a `GameEntity`). |
 | `PoisonCloud.java` | Temporary poison area spawned by the Malagetas item. |
@@ -85,28 +85,22 @@ Main -> GamePanel (Swing Timer, 16 ms ~= 60 fps)
 
 ## Dungeon and rooms
 
-- 15 numbered rooms (1..15) plus gallery room number 0 at the far left.
-- Player spawns in room 1; walk left once to reach the gallery.
+- 16 numbered rooms (1..16).
+- Player spawns in room 1 and exits to the right.
 - Every 5th room (5, 10, 15) is `TREASURE`: treasure rug + pedestal baked into
   the background, one random item displayed at `(width/2, height/2 + 60)`.
-- Rooms with `number > 1` spawn 1..5 Gilbertos and 1..3 Antonios at random
+- Normal rooms with `number > 1` spawn 1..5 Gilbertos and 1..3 Antonios at random
   positions; treasure
-  rooms are excluded. Gallery and room 1 have no enemies.
-- Doors: `number < roomCount` gives a right door; every numbered room also has
-  a left door. Gallery has only a right door.
+  rooms are excluded. Room 1 has no enemies.
+- Doors: `number < roomCount` gives a right door. Rooms numbered above 1 have a left door.
 - `Dungeon.moveThroughDoor` clears shots (and poison) on both rooms, changes
   index by +/-1, and places the player just inside the opposite door.
-- `getRoomCount()` includes the gallery; use `getNumberedRoomCount()` for the
-  "Room N / 15" HUD label.
 - `Room` prerenders randomized church stone tiles, walls, doors, props, and
   treasure decor once in `createBackground()`; normal rooms distribute solid
   pews, pillars, candles, and planters across the room, favoring the upper and
   lower areas while allowing occasional props in the center band and near the
   perimeter. Door approaches stay clear. Props block movement, enemy paths,
   and shots. Runtime drawing adds entities, items, and poison on top.
-- Gallery: 29 items in a centered 7-column grid (rows: 7/7/7/7/1), 64 px scaled
-  pedestals, rarity-colored icon, 10 pt name label, vertical layout centered in
-  the room. Items are collected on contact and do not respawn.
 
 ## Player, enemy, and room constants
 
@@ -139,23 +133,22 @@ optional `applySpecialEffect(PlayerCharacter)` hook.
 Rarity roll in `randomTreasureItem()`: 50% common, 30% uncommon, 15% rare,
 5% legendary.
 
-| Rarity | Items and effects |
-| --- | --- |
-| Comum | Caneta +2 damage; Lápis +10 speed; Borracha +0.5 attack/s; Mala cosmetic backpack; Gordura +20 max HP, -10% speed; Joelho fudido +25% damage, -10% speed; Óculos +50% projectile size, -10% speed, -20 max HP; Pantufas every 3 hits sleeps an enemy 2 s; Cebola da lancheira +1 attack/s; Cinto da ed. física +15 speed |
-| Incomum | Régua +3 damage; Caderno +20 speed; Lasagna pingodoçe +50% damage, -20 max HP; Halteres +50% damage; Katana replaces shots with directional slashes; Cabelo shots root 2 s; Capoeira every 3rd shot does a 64 px spin at 1.5x damage; Malagetas leaves poison while walking; Familiar de IA cat companion; Marmita +25 max HP |
-| Raro | Estojo +4 damage, +0.5 attack/s; Calculadora +1 damage, +1 attack/s; Pistola do Dred 2x damage, 0.6x attack speed; Token pirata no effect; SQL Injection 10% syringe instant kill; Familiar drone orbiting shooter; Bola de críquete +75% damage |
-| Lendário | Mochila +5 damage, +20 speed, +1 attack/s; Cogumelo do lab +2 damage, +10 speed, +0.5 attack/s, +20 max HP |
+The item pool contains 14 church-themed items and 22 named keepsakes.
+SchoolItem defines their Portuguese display names, person-name flavor text,
+effects and rarity pools. PlayerCharacter queues pickup notices for two
+seconds each. GamePanel draws the notice above the room at native resolution.
 
-All collectible items are passive upgrades. Space is the dash key; right-click
-performs a short directional melee attack, refilling the magazine on a kill.
+E activates all ready items (Bolso, Fones, Razorblade). Space dashes.
+Katana replaces held fire with directional melee. Golden Girl adds a twin
+with linked movement and aim and a shared health pool.
 
 Other systems:
 
 - SQL Injection: 10% of shots become syringes; a syringe kills on hit.
 - Pantufas: sleep hit counter per enemy; 3 hits => 2 s sleep (no contact damage).
 - Cabelo: every shot roots the enemy for 2 s.
-- Capoeira: every 3rd shot sets a spin flag; `Room` applies the AoE and plays
-  an animated full-turn slash.
+- Capoeira charges during held fire (2 s). Release at full charge for a moving
+  64 px radius ring that pulses every 0.2 s for 0.8 s against both enemy types.
 - Malagetas: while moving >= 2 px, spawn a cloud every 0.3 s; cloud radius 30,
   lifetime 3 s, 2 damage every 0.75 s.
 - Drone: orbits at 42 px, 2.2 rad/s, shoots nearest enemy every 0.8 s at 320 u/s.
@@ -163,12 +156,18 @@ Other systems:
 
 Item pools:
 
-- `SchoolItem.allItems()`: all 29 items (used by the gallery).
+- `SchoolItem.allItems()`: all 36 items.
 - `SchoolItem.randomTreasureItem()`: weighted rarity roll.
 - When adding an item: create the subclass, then add it to `randomTreasureItem()`
   and `allItems()`.
 
 ## Sprites and resource layout
+
+The live Gilberto and Antonio sprites are procedural. `Sprites.cultist`
+draws each directional pose at 64x64 and caches its 32x32 display frame.
+GamePanel draws the world to a shared 400x300 buffer and enlarges it to
+800x600 with nearest-neighbor sampling. Character names, item names and
+initials, HUD text, and menu overlays draw afterward at full resolution.
 
 ```
 src/main/resources/sprites/
@@ -198,7 +197,14 @@ src/main/resources/sprites/
 - Sprites are loaded via `getResourceAsStream("/sprites/<name>")`, then fall
   back to the source-resources path.
 
+At zero HP the game pauses on the Game over screen. Click Retry or press Enter or R to start a fresh run in room 1.
+
 ## HUD (drawn over the room each frame)
+
+During play, Ctrl+0 (top row or numpad) defeats the current room's enemies
+through its usual drop logic, clears enemy shots, and checks for victory.
+
+R starts a fresh dungeon during play or victory through GamePanel.retry().
 
 Fixed coordinates in `GamePanel` (800x600): title (16,26); room label right
 aligned at x=784, y=26; controls y=48; room type right aligned y=48 (treasure
@@ -206,7 +212,7 @@ only); shot count y=68; health bar at (16,82) using the 160x14 sprite; stats
 y=118; highlighted item line y=142.
 
 The top ~150 px of the room is visually covered by HUD text, so keep important
-room content below it (the gallery grid starts around y=190 at 600 px height).
+room content below it.
 
 ## Conventions and invariants
 
@@ -221,8 +227,7 @@ room content below it (the gallery grid starts around y=190 at 600 px height).
   and poison clouds. Remove dead enemies with `removeIf(...)` or iterator
   removal, never while iterating with a for-each.
 - `Room` uses iterator removal for shots/clouds; keep that pattern.
-- Room layouts are computed from room width/height where practical; the gallery
-  grid adapts horizontally/vertically.
+- Room layouts are computed from room width/height where practical.
 - New room types: add to `RoomType`, handle in `Room` (constructor + background
   + draw), place it in `Dungeon`, and adjust the HUD label.
 - New companion: follow the `CompanionCat`/`DroneFamiliar` pattern: owned by
@@ -243,7 +248,7 @@ type, positions, health, or item effects. For visual checks, render a `Room`
 (or a whole frame) into a `BufferedImage` and write it with `ImageIO`:
 
 ```java
-Room room = new Room(800, 600, 0, RoomType.GALLERY, false, true, player);
+Room room = new Room(800, 600, 5, RoomType.TREASURE, true, true, player);
 BufferedImage image = new BufferedImage(800, 600, BufferedImage.TYPE_INT_ARGB);
 Graphics2D g = image.createGraphics();
 room.draw(g);
@@ -256,19 +261,11 @@ The images can then be inspected directly.
 
 ## Gotchas
 
-- `Room.currentRoomIndex` starts at 1 (spawn room); gallery is index 0.
-- Door transitions are index-based, not number-based; the gallery is not
-  numbered and must not be counted in "Room N / 15".
 - `Room.background` is cached at construction. Changes to floor/wall/door/
   church-prop/treasure-decor drawing need a new `Room` instance to show up;
   randomized tile and prop choices stay fixed for that room instance.
-- Treasure items use `ItemDisplay` positions; gallery items are drawn at the
-  same position with a pedestal sprite scaled to 64 px, while treasure decor is
-  baked into the background.
-- Item pickup is contact-based (within `player size/2 + 16`), including the
-  gallery; walking through the gallery collects items.
+- Treasure items use `ItemDisplay` positions and are collected on contact.
 - Level transitions clear shots and poison clouds but not item effects.
 - **Space** triggers a dash; right mouse performs directional melee, and a
   melee kill refills the staff magazine.
-- Katana replaces player shots with directional melee attacks while an arrow
-  key is held.
+- Room rolls once per defeated enemy for a 10% Common item drop at its position.

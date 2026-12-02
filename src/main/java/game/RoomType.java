@@ -1,9 +1,9 @@
 package game;
 
 public enum RoomType {
+    BOSS("Boss Room"),
     NORMAL("Normal Room"),
-    TREASURE("Treasure Room"),
-    GALLERY("Item Gallery");
+    TREASURE("Treasure Room");
 
     private final String displayName;
 

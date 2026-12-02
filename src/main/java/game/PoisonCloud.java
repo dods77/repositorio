@@ -2,7 +2,6 @@ package game;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.util.Iterator;
 import java.util.List;
 
 public final class PoisonCloud {
@@ -26,14 +25,9 @@ public final class PoisonCloud {
         damageTimer -= deltaSeconds;
         if (damageTimer <= 0) {
             damageTimer += DAMAGE_INTERVAL;
-            Iterator<Gilberto> iterator = enemies.iterator();
-            while (iterator.hasNext()) {
-                Gilberto enemy = iterator.next();
+            for (Gilberto enemy : enemies) {
                 if (Math.hypot(enemy.getX() - x, enemy.getY() - y) <= RADIUS) {
                     enemy.takeDamage(DAMAGE);
-                    if (enemy.getHealth() == 0) {
-                        iterator.remove();
-                    }
                 }
             }
         }

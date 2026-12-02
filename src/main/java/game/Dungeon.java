@@ -5,12 +5,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class Dungeon {
-    public static final int DEFAULT_ROOM_COUNT = 15;
+    public static final int BOSS_ROOM_NUMBER = 16;
+    public static final int DEFAULT_ROOM_COUNT = BOSS_ROOM_NUMBER;
     public static final int TREASURE_ROOM_INTERVAL = 5;
 
     private final List<Room> rooms = new ArrayList<>();
     private final PlayerCharacter player;
-    private int currentRoomIndex = 1;
+    private int currentRoomIndex;
 
     public Dungeon(int roomWidth, int roomHeight) {
         this(roomWidth, roomHeight, DEFAULT_ROOM_COUNT);
@@ -22,14 +23,15 @@ public final class Dungeon {
         }
 
         player = new PlayerCharacter(roomWidth / 2.0, roomHeight / 2.0);
-        rooms.add(new Room(roomWidth, roomHeight, 0, RoomType.GALLERY,
-                false, true, player));
         for (int number = 1; number <= roomCount; number++) {
             RoomType type = number % TREASURE_ROOM_INTERVAL == 0
                     ? RoomType.TREASURE
                     : RoomType.NORMAL;
+            if (number == BOSS_ROOM_NUMBER) {
+                type = RoomType.BOSS;
+            }
             rooms.add(new Room(roomWidth, roomHeight, number, type,
-                    true, number < roomCount, player));
+                    number > 1, number < roomCount, player));
         }
     }
 
@@ -50,7 +52,7 @@ public final class Dungeon {
     }
 
     public int getNumberedRoomCount() {
-        return rooms.size() - 1;
+        return getRoomCount();
     }
 
     public RoomType getCurrentRoomType() {
@@ -81,7 +83,7 @@ public final class Dungeon {
     }
 
     public void drawStartingRoomBackground(Graphics2D graphics) {
-        rooms.get(1).drawBackground(graphics);
+        rooms.get(0).drawBackground(graphics);
     }
 
     private void moveThroughDoor(Room.Exit exit) {

@@ -1,11 +1,9 @@
 # Little Room
 
 A tiny Java 2D game starter inspired by top-down room-based games. It has one
-playable character and directional shots. The dungeon is a line of 15 rooms:
-you start at the left end and move right through side doors. A gallery room to
-the left of the start displays every item on its own pedestal, like a museum
-of everything the dungeon can drop. Every fifth room (5, 10, and 15) is a
-treasure room with a collectible school item on its pedestal. Items have weighted Portuguese rarity tiers and permanently modify
+playable character and directional shots. The dungeon is a line of 16 rooms:
+you start at the left end and move right through side doors. Every fifth room (5, 10, and 15) is a
+treasure room with a collectible item on its pedestal. Items have weighted Portuguese rarity tiers and permanently modify
 damage, movement speed, attack speed, or maximum health when collected. Some
 items also apply a cosmetic effect or have no gameplay effect.
 
@@ -14,15 +12,25 @@ on contact, plus 1-3 Antonios that approach if the player is out of range and
 fire projectiles from random positions.
 Both enemies can be defeated with shots. Treasure rooms have no enemies.
 
+Room 16 is the Headmaster's arena. A halo signals an expanding ring of shots.
+Gold dots along the top or right wall mark the next bullet curtain. Line up
+with the break in the dots to slip through. At half health the rings get
+denser and the time between volleys drops from 1.2 to 0.9 seconds. The Headmaster has 4,200 HP and teleports when each curtain launches. A cyan ring marks his landing spot. Defeat him and click Retry on the congratulations screen to start a fresh run in room 1.
+
 For a compact, AI-oriented map of the architecture, systems, and conventions,
 see [`AGENTS.md`](AGENTS.md).
 
 Rooms use a church-inspired stone tile floor with randomized tile details.
+The room art shares a two-pixel grid, with full-resolution character and item
+labels. Gilberto wears a red hood with amber eyes,
+and Antonio wears a purple hood with teal eyes.
 Normal rooms also have a changing arrangement of pews, pillars, candle stands,
 and flower pots across the room. They are more likely to appear near the top
 and bottom borders, but can occasionally appear in the center or along the
 outer border. Door approaches stay clear. Props block movement and shots, and
 enemies path around them.
+
+At zero HP the game pauses on the Game over screen. Click Retry or press Enter or R to start a fresh run in room 1.
 
 ## Requirements
 
@@ -56,20 +64,24 @@ they are on the runtime classpath.
 
 ## Controls
 
+- **Ctrl+0**: Defeat all enemies in the current room, including the boss.
+
+- **R**: Restart the run from room 1 during play or after victory.
+
 - **WASD**: Move
-- **Hold arrow keys**: Shoot in that direction (combine two for diagonal shots);
-  with the katana, slash in that direction instead
+- **Hold arrow keys**: Shoot in that direction (combine two for diagonal shots)
 - **Hold the left mouse button**: Aim at the cursor and shoot continuously
 - **Space**: Dash in your movement direction, or facing direction if standing still
 - **Right mouse button**: 10x-damage sweeping slash toward the cursor; defeating
   an enemy with it refills the staff magazine
 
-The katana replaces ranged shots: hold an arrow key to swing in that direction.
-Items are passive upgrades; there are no activatable items.
+With Capoeira, hold attack for two seconds until the charge bar turns white. Release to surround yourself with a damaging ring.
+Each defeated enemy has a 10% chance to drop a Common item. Walk over it to collect it.
+Pickups appear at the top for two seconds each. Named keepsakes show the name of the person below the item.
+Press **E** to use ready active items. Bolso grants a random item every 15 seconds, Fones emits a shockwave, and Razorblade spends 5 HP on a forward slash. Katana turns held fire into a physical swing. Golden Girl adds a twin who moves and fires with you and shares your health.
 
 Walk into the gap in the left or right wall to move to the next room. Shots do
-not carry between rooms. Walking left from the start room leads to the item
-gallery; touch a pedestal's item to collect it.
+not carry between rooms. Touch a treasure pedestal's item to collect it.
 
 Some items add melee attacks, root enemies, leave damaging poison clouds, or
 grant a companion. The dash has a short cooldown. Right-click swings play three
@@ -100,7 +112,7 @@ range. He deals no contact damage.
 - `Room`: composites the floor, walls, doors, and pedestal sprites, then draws
   the player, enemy, and active shots.
 - `Dungeon`: builds the line of rooms and handles moving between them.
-- `RoomType`: identifies normal, treasure, and gallery rooms.
+- `RoomType`: identifies normal, treasure, and boss rooms.
 - `SchoolItem`: shared item behavior and nested classes for each treasure item.
 - `DroneFamiliar`: orbital ranged companion granted by the drone item.
 - `CompanionCat`: follows the player and attacks nearby enemies.

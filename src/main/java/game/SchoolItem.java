@@ -47,6 +47,34 @@ public abstract class SchoolItem {
         return displayName;
     }
 
+    public String getFlavorText() {
+        return switch (displayName) {
+            case "Lasagna pingodoçe" -> "Afonso";
+            case "Katana" -> "Alexandre M";
+            case "Pistola do Dred" -> "Alexandre F";
+            case "Óculos" -> "André";
+            case "Pantufas" -> "Benicio";
+            case "Golden Girl" -> "Dannyver";
+            case "Cabelo" -> "Duarte";
+            case "Bolso" -> "Marques";
+            case "SQL Injection" -> "Guts";
+            case "Fones" -> "Vilas";
+            case "Halteres" -> "Guima";
+            case "Mala" -> "Sintra";
+            case "Melanina" -> "JP";
+            case "Familiar de IA" -> "Lucas";
+            case "Razorblade" -> "Leonardo";
+            case "Gordura" -> "Marco";
+            case "Carta de condução" -> "Martim";
+            case "Capoeira" -> "Thiago";
+            case "Malagetas" -> "Tiago";
+            case "Joelho fudido" -> "Tomas C";
+            case "Egosintrismo" -> "Tomas L";
+            case "Familiar drone" -> "Xavier";
+            default -> "";
+        };
+    }
+
     public String getRarityName() {
         return rarity.displayName;
     }
@@ -98,39 +126,46 @@ public abstract class SchoolItem {
                 new OculosItem(), new PantufasItem(),
                 new ReguaItem(), new CadernoItem(),
                 new LasagnaPingodoceItem(), new HalteresItem(),
-                new KatanaItem(), new CabeloItem(), new CapoeiraItem(),
+                new CabeloItem(), new CapoeiraItem(),
                 new MalagetasItem(), new FamiliarIaItem(),
                 new EstojoItem(), new CalculadoraItem(),
                 new PistolaDoDredItem(), new TokenPirataItem(),
                 new SqlInjectionItem(), new FamiliarDroneItem(),
                 new MochilaItem(), new MarmitaItem(),
                 new CebolaDaLancheiraItem(), new CintoDaEdFisicaItem(),
-                new BolaDeCriqueteItem(),
+                new KatanaItem(), new GoldenGirlItem(), new BolsoItem(),
+                new FonesItem(), new MelaninaItem(), new RazorbladeItem(),
+                new CartaItem(), new EgosintrismoItem(), new BolaDeCriqueteItem(),
                 new CogumeloDoLabItem());
+    }
+
+    static SchoolItem randomCommonItem() {
+        return randomOf(new MelaninaItem(), new CanetaItem(), new LapisItem(), new BorrachaItem(),
+                new MalaItem(), new GorduraItem(), new JoelhoFudidoItem(),
+                new OculosItem(), new PantufasItem(),
+                new CebolaDaLancheiraItem(), new CintoDaEdFisicaItem());
     }
 
     public static SchoolItem randomTreasureItem() {
         int roll = ThreadLocalRandom.current().nextInt(100);
         if (roll < 50) {
-            return randomOf(new CanetaItem(), new LapisItem(), new BorrachaItem(),
-                    new MalaItem(), new GorduraItem(), new JoelhoFudidoItem(),
-                    new OculosItem(), new PantufasItem(),
-                    new CebolaDaLancheiraItem(), new CintoDaEdFisicaItem());
+            return randomCommonItem();
         }
         if (roll < 80) {
             return randomOf(new ReguaItem(), new CadernoItem(),
                     new LasagnaPingodoceItem(), new HalteresItem(),
-                    new KatanaItem(), new CabeloItem(), new CapoeiraItem(),
+                    new CabeloItem(), new CapoeiraItem(),
                     new MalagetasItem(), new FamiliarIaItem(),
-                    new MarmitaItem());
+                    new KatanaItem(), new CartaItem(), new MarmitaItem());
         }
         if (roll < 95) {
             return randomOf(new EstojoItem(), new CalculadoraItem(),
                     new PistolaDoDredItem(), new TokenPirataItem(),
                     new SqlInjectionItem(), new FamiliarDroneItem(),
-                    new BolaDeCriqueteItem());
+                    new BolsoItem(), new FonesItem(), new RazorbladeItem(),
+                    new EgosintrismoItem(), new BolaDeCriqueteItem());
         }
-        return randomOf(new MochilaItem(), new CogumeloDoLabItem());
+        return randomOf(new GoldenGirlItem(), new MochilaItem(), new CogumeloDoLabItem());
     }
 
     public void draw(Graphics2D graphics, int centerX, int centerY) {
@@ -144,10 +179,20 @@ public abstract class SchoolItem {
 
     public void draw(Graphics2D graphics, int centerX, int centerY,
             int labelBaselineOffset, int labelFontSize) {
+        drawIcon(graphics, centerX, centerY);
+        drawText(graphics, centerX, centerY, labelBaselineOffset, labelFontSize);
+    }
+
+    void drawIcon(Graphics2D graphics, int centerX, int centerY) {
         graphics.setColor(rarity.color);
         graphics.fillOval(centerX - 16, centerY - 16, 32, 32);
         graphics.setColor(Color.WHITE);
         graphics.drawOval(centerX - 16, centerY - 16, 32, 32);
+    }
+
+    void drawText(Graphics2D graphics, int centerX, int centerY,
+            int labelBaselineOffset, int labelFontSize) {
+        graphics.setColor(Color.WHITE);
         graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
         String initial = displayName.substring(0, 1);
         int initialWidth = graphics.getFontMetrics().stringWidth(initial);
@@ -167,49 +212,49 @@ public abstract class SchoolItem {
 
     public static final class CanetaItem extends SchoolItem {
         public CanetaItem() {
-            super("Caneta", Rarity.COMUM, "+2 dano", 2, 0, 0);
+            super("Cravo votivo", Rarity.COMUM, "+2 dano", 2, 0, 0);
         }
     }
 
     public static final class LapisItem extends SchoolItem {
         public LapisItem() {
-            super("Lápis", Rarity.COMUM, "+10 velocidade", 0, 10, 0);
+            super("Sandálias de romeiro", Rarity.COMUM, "+10 velocidade", 0, 10, 0);
         }
     }
 
     public static final class BorrachaItem extends SchoolItem {
         public BorrachaItem() {
-            super("Borracha", Rarity.COMUM, "+0,5 velocidade de ataque", 0, 0, 0.5);
+            super("Sino de mão", Rarity.COMUM, "+0,5 velocidade de ataque", 0, 0, 0.5);
         }
     }
 
     public static final class ReguaItem extends SchoolItem {
         public ReguaItem() {
-            super("Régua", Rarity.INCOMUM, "+3 dano", 3, 0, 0);
+            super("Cruz de ferro", Rarity.INCOMUM, "+3 dano", 3, 0, 0);
         }
     }
 
     public static final class CadernoItem extends SchoolItem {
         public CadernoItem() {
-            super("Caderno", Rarity.INCOMUM, "+20 velocidade", 0, 20, 0);
+            super("Capa de peregrino", Rarity.INCOMUM, "+20 velocidade", 0, 20, 0);
         }
     }
 
     public static final class EstojoItem extends SchoolItem {
         public EstojoItem() {
-            super("Estojo", Rarity.RARO, "+4 dano e +0,5 velocidade de ataque", 4, 0, 0.5);
+            super("Turíbulo", Rarity.RARO, "+4 dano e +0,5 velocidade de ataque", 4, 0, 0.5);
         }
     }
 
     public static final class CalculadoraItem extends SchoolItem {
         public CalculadoraItem() {
-            super("Calculadora", Rarity.RARO, "+1 dano e +1 velocidade de ataque", 1, 0, 1);
+            super("Rosário", Rarity.RARO, "+1 dano e +1 velocidade de ataque", 1, 0, 1);
         }
     }
 
     public static final class MochilaItem extends SchoolItem {
         public MochilaItem() {
-            super("Mochila", Rarity.LENDARIO, "+5 dano, +20 velocidade e +1 ataque",
+            super("Relicário", Rarity.LENDARIO, "+5 dano, +20 velocidade e +1 ataque",
                     5, 20, 1);
         }
     }
@@ -259,7 +304,7 @@ public abstract class SchoolItem {
 
     public static final class TokenPirataItem extends SchoolItem {
         public TokenPirataItem() {
-            super("Token pirata", Rarity.RARO, "Raro; sem efeito",
+            super("Selo do culto", Rarity.RARO, "Raro; sem efeito",
                     0, 0, 0, 1, 1, 1, 0, false);
         }
     }
@@ -313,19 +358,6 @@ public abstract class SchoolItem {
         }
     }
 
-    public static final class KatanaItem extends SchoolItem {
-        public KatanaItem() {
-            super("Katana", Rarity.INCOMUM,
-                    "Substitui tiros por golpes de katana; use as setas para atacar",
-                    0, 0, 0);
-        }
-
-        @Override
-        public void applySpecialEffect(PlayerCharacter player) {
-            player.enableKatana();
-        }
-    }
-
     public static final class CabeloItem extends SchoolItem {
         public CabeloItem() {
             super("Cabelo", Rarity.INCOMUM,
@@ -341,7 +373,7 @@ public abstract class SchoolItem {
     public static final class CapoeiraItem extends SchoolItem {
         public CapoeiraItem() {
             super("Capoeira", Rarity.INCOMUM,
-                    "Cada 3 tiros causa um ataque giratório corpo a corpo",
+                    "Segura o ataque por 2 s e larga para criar um anel de dano",
                     0, 0, 0);
         }
 
@@ -378,37 +410,110 @@ public abstract class SchoolItem {
 
     public static final class CebolaDaLancheiraItem extends SchoolItem {
         public CebolaDaLancheiraItem() {
-            super("Cebola da lancheira", Rarity.COMUM,
+            super("Vela de vigília", Rarity.COMUM,
                     "+1 velocidade de ataque", 0, 0, 1);
         }
     }
 
     public static final class CintoDaEdFisicaItem extends SchoolItem {
         public CintoDaEdFisicaItem() {
-            super("Cinto da ed. física", Rarity.COMUM, "+15 velocidade",
+            super("Cordão de hábito", Rarity.COMUM, "+15 velocidade",
                     0, 15, 0);
         }
     }
 
     public static final class MarmitaItem extends SchoolItem {
         public MarmitaItem() {
-            super("Marmita", Rarity.INCOMUM, "+25 HP máximo",
+            super("Pão da comunhão", Rarity.INCOMUM, "+25 HP máximo",
                     0, 0, 0, 1, 1, 1, 25, false);
         }
     }
 
     public static final class BolaDeCriqueteItem extends SchoolItem {
         public BolaDeCriqueteItem() {
-            super("Bola de críquete", Rarity.RARO, "+75% dano",
+            super("Martelo ritual", Rarity.RARO, "+75% dano",
                     0, 0, 0, 1.75, 1, 1, 0, false);
         }
     }
 
     public static final class CogumeloDoLabItem extends SchoolItem {
         public CogumeloDoLabItem() {
-            super("Cogumelo do lab", Rarity.LENDARIO,
+            super("Cálice do altar", Rarity.LENDARIO,
                     "+2 dano, +10 velocidade, +0,5 ataque e +20 HP máximo",
                     2, 10, 0.5, 1, 1, 1, 20, false);
+        }
+    }
+
+    public static final class KatanaItem extends SchoolItem {
+        public KatanaItem() {
+            super("Katana", Rarity.INCOMUM, "Ataque físico na direção da mira", 0, 0, 0);
+        }
+
+        @Override
+        public void applySpecialEffect(PlayerCharacter player) {
+            player.enableKatana();
+        }
+    }
+
+    public static final class GoldenGirlItem extends SchoolItem {
+        public GoldenGirlItem() {
+            super("Golden Girl", Rarity.LENDARIO, "Uma gémea acompanha os teus movimentos e dispara contigo", 0, 0, 0);
+        }
+
+        @Override
+        public void applySpecialEffect(PlayerCharacter player) {
+            player.enableTwin();
+        }
+    }
+
+    public static final class BolsoItem extends SchoolItem {
+        public BolsoItem() {
+            super("Bolso", Rarity.RARO, "E: concede um item aleatório a cada 15 s", 0, 0, 0);
+        }
+
+        @Override
+        public void applySpecialEffect(PlayerCharacter player) {
+            player.enablePocket();
+        }
+    }
+
+    public static final class FonesItem extends SchoolItem {
+        public FonesItem() {
+            super("Fones", Rarity.RARO, "E: onda de choque", 0, 0, 0);
+        }
+
+        @Override
+        public void applySpecialEffect(PlayerCharacter player) {
+            player.enableHeadphones();
+        }
+    }
+
+    public static final class RazorbladeItem extends SchoolItem {
+        public RazorbladeItem() {
+            super("Razorblade", Rarity.RARO, "+1 ataque; E: golpe frontal por 5 HP", 0, 0, 1);
+        }
+
+        @Override
+        public void applySpecialEffect(PlayerCharacter player) {
+            player.enableBlade();
+        }
+    }
+
+    public static final class CartaItem extends SchoolItem {
+        public CartaItem() {
+            super("Carta de condução", Rarity.INCOMUM, "+20 velocidade", 0, 20, 0);
+        }
+    }
+
+    public static final class EgosintrismoItem extends SchoolItem {
+        public EgosintrismoItem() {
+            super("Egosintrismo", Rarity.RARO, "+3 dano", 3, 0, 0);
+        }
+    }
+
+    public static final class MelaninaItem extends SchoolItem {
+        public MelaninaItem() {
+            super("Melanina", Rarity.COMUM, "+10 HP máximo", 0, 0, 0, 1, 1, 1, 10, false);
         }
     }
 

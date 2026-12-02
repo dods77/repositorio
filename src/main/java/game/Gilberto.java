@@ -5,7 +5,7 @@ import java.awt.Graphics2D;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 
-public final class Gilberto extends CharacterEntity {
+public class Gilberto extends CharacterEntity {
     private static final double CONTACT_COOLDOWN = 1.0;
 
     private double contactCooldown;
@@ -17,7 +17,11 @@ public final class Gilberto extends CharacterEntity {
     private int walkFrame;
 
     public Gilberto(double x, double y) {
-        super(x, y, 20, 31, 100, 165, 10, 3);
+        this(x, y, 20, 31, 100);
+    }
+
+    protected Gilberto(double x, double y, int width, int height, int health) {
+        super(x, y, width, height, health, 165, 10, 3);
     }
 
     @Override
@@ -56,12 +60,25 @@ public final class Gilberto extends CharacterEntity {
         moveWithin(room, movementTime);
     }
 
+    protected boolean isRooted() {
+        return rootTimer > 0;
+    }
+
+    protected boolean isAsleep() {
+        return sleepTimer > 0;
+    }
+
     public void tryDamageOnContact(PlayerCharacter player) {
         if (sleepTimer > 0) {
             return;
         }
         boolean touching = Math.abs(x - player.getX()) <= (width + player.getWidth()) / 2.0
                 && Math.abs(y - player.getY()) <= (height + player.getHeight()) / 2.0;
+        PlayerCharacter twin = player.getTwin();
+        if (twin != null) {
+            touching |= Math.abs(x - twin.getX()) <= (width + twin.getWidth()) / 2.0
+                    && Math.abs(y - twin.getY()) <= (height + twin.getHeight()) / 2.0;
+        }
         if (touching && contactCooldown <= 0) {
             player.takeDamage(1);
             contactCooldown = CONTACT_COOLDOWN;

@@ -25,14 +25,7 @@ public class Room {
     static final int WALL_THICKNESS = 20;
     private static final int PATH_GRID_SIZE = 16;
     private static final double ANTONIO_SPAWN_CLEARANCE = 48;
-    private static final int GALLERY_COLUMNS = 7;
-    private static final int GALLERY_COLUMN_SPACING = 100;
-    private static final int GALLERY_ROW_SPACING = 105;
-    private static final int GALLERY_TOP_OFFSET = 48;
-    private static final int GALLERY_PEDESTAL_SIZE = 64;
-    private static final int GALLERY_ITEM_LIFT = 18;
-    private static final int GALLERY_LABEL_OFFSET = 60;
-    private static final int GALLERY_LABEL_FONT_SIZE = 10;
+    private static final double ENEMY_ITEM_DROP_CHANCE = 0.10;
     private static final double CHURCH_PROP_CENTER_CHANCE = 0.10;
     private static final double CHURCH_PROP_BORDER_CHANCE = 0.10;
     private static final int CHURCH_PROP_SPACING = 28;
@@ -53,6 +46,7 @@ public class Room {
     private final List<ItemDisplay> itemDisplays = new ArrayList<>();
     private final List<ChurchProp> churchProps = new ArrayList<>();
     private final Random visualRandom;
+    private final Headmaster boss;
     private double poisonSpawnCooldown;
 
     public Room(int width, int height, int number, RoomType type,
@@ -71,8 +65,10 @@ public class Room {
         if (type == RoomType.TREASURE) {
             itemDisplays.add(new ItemDisplay(SchoolItem.randomTreasureItem(),
                     width / 2, height / 2 + 60));
-        } else if (type == RoomType.GALLERY) {
-            addGalleryItems(width, height);
+        }
+        boss = type == RoomType.BOSS ? new Headmaster(width, height) : null;
+        if (boss != null) {
+            gilbertos.add(boss);
         }
         createChurchProps();
         double[][] spawnPoints = {
@@ -82,7 +78,7 @@ public class Room {
             {width * 0.18, height * 0.68},
             {width * 0.50, height * 0.18}
         };
-        if (number > 1 && type != RoomType.TREASURE) {
+        if (number > 1 && type == RoomType.NORMAL) {
             int gilbertoCount = ThreadLocalRandom.current().nextInt(1, 6);
             for (int index = 0; index < gilbertoCount; index++) {
                 gilbertos.add(new Gilberto(spawnPoints[index][0], spawnPoints[index][1]));
@@ -516,7 +512,11 @@ public class Room {
             double previousX = gilberto.getX();
             double previousY = gilberto.getY();
             gilberto.update(deltaSeconds);
-            gilberto.moveToward(player, this, deltaSeconds);
+            if (gilberto == boss) {
+                boss.attack(deltaSeconds, enemyShots);
+            } else {
+                gilberto.moveToward(player, this, deltaSeconds);
+            }
             for (Gilberto other : gilbertos) {
                 if (other != gilberto && overlaps(gilberto, other)) {
                     gilberto.setPosition(previousX, previousY);
@@ -536,7 +536,7 @@ public class Room {
         }
 
         player.updateCompanions(gilbertos, deltaSeconds);
-        gilbertos.removeIf(gilberto -> gilberto.getHealth() == 0);
+        gilbertos.removeIf(this::removeDefeatedEnemy);
 
         Iterator<PoisonCloud> cloudIterator = poisonClouds.iterator();
         while (cloudIterator.hasNext()) {
@@ -545,17 +545,19 @@ public class Room {
             }
         }
 
+        player.swingKatana(gilbertos, antonios);
+        antonios.removeIf(this::removeDefeatedEnemy);
+        Shot twinShot = player.updateTwin(this, deltaSeconds);
+        if (twinShot != null) {
+            shots.add(twinShot);
+        }
         Shot newShot = player.tryShoot();
         if (newShot != null) {
             shots.add(newShot);
-            if (player.consumeCapoeiraSpin()) {
-                player.showSpinningSlash();
-                damageInRadius(player.getX(), player.getY(), 64,
-                        (int) Math.round(player.getDamage() * 1.5));
-            }
         }
-        player.tryKatanaAttack(gilbertos);
-        gilbertos.removeIf(gilberto -> gilberto.getHealth() == 0);
+        player.updateCapoeiraRing(deltaSeconds, gilbertos, antonios);
+        antonios.removeIf(this::removeDefeatedEnemy);
+        gilbertos.removeIf(this::removeDefeatedEnemy);
         Shot familiarShot = player.tryShootWithDrone(gilbertos, deltaSeconds);
         if (familiarShot != null) {
             shots.add(familiarShot);
@@ -581,7 +583,7 @@ public class Room {
                             player.getSleepHitsPerEnemy(), player.getSleepDuration(),
                             player.getRootDuration());
                     shotIterator.remove();
-                    if (gilberto.getHealth() == 0) {
+                    if (removeDefeatedEnemy(gilberto)) {
                         gilbertoIterator.remove();
                     }
                     hitEnemy = true;
@@ -596,9 +598,9 @@ public class Room {
             while (antonioIterator.hasNext()) {
                 Antonio antonio = antonioIterator.next();
                 if (overlaps(shot, antonio)) {
-                    antonio.receiveShot(shot, player.getDamage());
+                    antonio.receiveShot(shot, player);
                     shotIterator.remove();
-                    if (antonio.getHealth() == 0) {
+                    if (removeDefeatedEnemy(antonio)) {
                         antonioIterator.remove();
                     }
                     break;
@@ -606,6 +608,9 @@ public class Room {
             }
         }
 
+        if (boss != null && boss.getHealth() == 0) {
+            enemyShots.clear();
+        }
         Iterator<EnemyShot> enemyShotIterator = enemyShots.iterator();
         while (enemyShotIterator.hasNext()) {
             EnemyShot enemyShot = enemyShotIterator.next();
@@ -614,7 +619,8 @@ public class Room {
                     || isObstacleBlockedAt(enemyShot.getX(), enemyShot.getY(),
                             enemyShot.getWidth(), enemyShot.getHeight())) {
                 enemyShotIterator.remove();
-            } else if (overlaps(enemyShot, player)) {
+            } else if (overlaps(enemyShot, player) || (player.getTwin() != null
+                    && overlaps(enemyShot, player.getTwin()))) {
                 player.takeDamage(enemyShot.getDamage());
                 enemyShotIterator.remove();
             }
@@ -628,6 +634,11 @@ public class Room {
     }
 
     public void draw(Graphics2D graphics) {
+        drawArtwork(graphics);
+        drawLabels(graphics);
+    }
+
+    void drawArtwork(Graphics2D graphics) {
         drawBackground(graphics);
 
         for (PoisonCloud cloud : poisonClouds) {
@@ -643,11 +654,7 @@ public class Room {
             if (display.isCollected()) {
                 continue;
             }
-            if (type == RoomType.GALLERY) {
-                drawGalleryItem(graphics, display);
-            } else {
-                display.getItem().draw(graphics, display.getX(), display.getY());
-            }
+            display.getItem().drawIcon(graphics, display.getX(), display.getY());
         }
         for (Shot shot : shots) {
             shot.draw(graphics);
@@ -655,14 +662,33 @@ public class Room {
         for (EnemyShot enemyShot : enemyShots) {
             enemyShot.draw(graphics);
         }
-        player.draw(graphics);
+        player.drawArtwork(graphics);
+    }
+
+    void drawLabels(Graphics2D graphics) {
+        for (ItemDisplay display : itemDisplays) {
+            if (!display.isCollected()) {
+                display.getItem().drawText(graphics, display.getX(),
+                        display.getY(), 31, 12);
+            }
+        }
+        player.drawName(graphics);
+        if (boss != null) {
+            boss.drawHealth(graphics);
+        }
     }
 
     public void meleeAttack(double targetX, double targetY) {
         player.tryMeleeAttack(targetX - player.getX(), targetY - player.getY(),
                 gilbertos, antonios);
-        gilbertos.removeIf(gilberto -> gilberto.getHealth() == 0);
-        antonios.removeIf(antonio -> antonio.getHealth() == 0);
+        gilbertos.removeIf(this::removeDefeatedEnemy);
+        antonios.removeIf(this::removeDefeatedEnemy);
+    }
+
+    void activateItems() {
+        player.activateItems(gilbertos, antonios);
+        gilbertos.removeIf(this::removeDefeatedEnemy);
+        antonios.removeIf(this::removeDefeatedEnemy);
     }
 
     private void updatePoisonTrail(double previousX, double previousY,
@@ -676,19 +702,26 @@ public class Room {
         }
     }
 
-    private void damageInRadius(double centerX, double centerY, double radius,
-            int damage) {
-        Iterator<Gilberto> iterator = gilbertos.iterator();
-        while (iterator.hasNext()) {
-            Gilberto gilberto = iterator.next();
-            if (Math.hypot(gilberto.getX() - centerX,
-                    gilberto.getY() - centerY) <= radius) {
-                gilberto.takeDamage(damage);
-                if (gilberto.getHealth() == 0) {
-                    iterator.remove();
-                }
-            }
+    void defeatAllEnemies() {
+        gilbertos.removeIf(this::defeatEnemy);
+        antonios.removeIf(this::defeatEnemy);
+        enemyShots.clear();
+    }
+
+    private boolean defeatEnemy(CharacterEntity enemy) {
+        enemy.takeDamage(enemy.getHealth());
+        return removeDefeatedEnemy(enemy);
+    }
+
+    private boolean removeDefeatedEnemy(CharacterEntity enemy) {
+        if (enemy.getHealth() > 0) {
+            return false;
         }
+        if (ThreadLocalRandom.current().nextDouble() < ENEMY_ITEM_DROP_CHANCE) {
+            itemDisplays.add(new ItemDisplay(SchoolItem.randomCommonItem(),
+                    (int) Math.round(enemy.getX()), (int) Math.round(enemy.getY())));
+        }
+        return true;
     }
 
     private void collectItems() {
@@ -705,36 +738,6 @@ public class Room {
             player.collectItem(display.getItem());
             display.collected = true;
         }
-    }
-
-    private void addGalleryItems(int roomWidth, int roomHeight) {
-        List<SchoolItem> items = SchoolItem.allItems();
-        int startX = roomWidth / 2
-                - (GALLERY_COLUMNS - 1) * GALLERY_COLUMN_SPACING / 2;
-        int rows = (items.size() + GALLERY_COLUMNS - 1) / GALLERY_COLUMNS;
-        int gridHeight = (rows - 1) * GALLERY_ROW_SPACING;
-        int firstRowY = (roomHeight - gridHeight) / 2 + GALLERY_TOP_OFFSET;
-        for (int index = 0; index < items.size(); index++) {
-            int column = index % GALLERY_COLUMNS;
-            int row = index / GALLERY_COLUMNS;
-            int itemsInRow = Math.min(GALLERY_COLUMNS,
-                    items.size() - row * GALLERY_COLUMNS);
-            int rowOffset = (GALLERY_COLUMNS - itemsInRow)
-                    * GALLERY_COLUMN_SPACING / 2;
-            itemDisplays.add(new ItemDisplay(items.get(index),
-                    startX + column * GALLERY_COLUMN_SPACING + rowOffset,
-                    firstRowY + row * GALLERY_ROW_SPACING));
-        }
-    }
-
-    private void drawGalleryItem(Graphics2D graphics, ItemDisplay display) {
-        int size = GALLERY_PEDESTAL_SIZE;
-        graphics.drawImage(Sprites.PEDESTAL,
-                display.getX() - size / 2, display.getY() - size / 2,
-                size, size, null);
-        display.getItem().draw(graphics, display.getX(),
-                display.getY() - GALLERY_ITEM_LIFT, GALLERY_LABEL_OFFSET,
-                GALLERY_LABEL_FONT_SIZE);
     }
 
     private boolean overlaps(GameEntity first, GameEntity second) {

@@ -5,6 +5,7 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -16,7 +17,6 @@ public class PlayerCharacter extends CharacterEntity {
     private static final int SHOT_SIZE = 10;
     private static final double SHOT_SPEED = 420;
     private static final double SLASH_DURATION = 0.18;
-    private static final double KATANA_SWEEP_ANGLE = Math.PI * 2 / 3;
     private static final double DASH_DURATION = 0.14;
     private static final double DASH_COOLDOWN = 0.75;
     private static final double DASH_SPEED = 550;
@@ -31,6 +31,16 @@ public class PlayerCharacter extends CharacterEntity {
     private double magazineAmmo = MAGAZINE_SIZE;
     private double overheatCooldown;
     private boolean shooting;
+    private final ArrayDeque<SchoolItem> pickupNotices = new ArrayDeque<>();
+    private double noticeTime;
+    private boolean katana;
+    private boolean pocket;
+    private boolean headphones;
+    private boolean blade;
+    private double pocketCooldown;
+    private double headphonesCooldown;
+    private double bladeCooldown;
+    private PlayerCharacter twin;
     private boolean hasBackpack;
     private int projectileSize = SHOT_SIZE;
     private int sleepHitsPerEnemy;
@@ -38,14 +48,17 @@ public class PlayerCharacter extends CharacterEntity {
     private double syringeChance;
     private DroneFamiliar droneFamiliar;
     private CompanionCat companionCat;
-    private boolean hasKatana;
     private boolean hasRootShots;
     private boolean hasCapoeira;
     private boolean hasPoisonTrail;
-    private int capoeiraShotCount;
-    private boolean capoeiraSpinReady;
+    private static final double CAPOEIRA_CHARGE_SECONDS = 2.0;
+    private static final double CAPOEIRA_PULSE_INTERVAL = 0.2;
+    private static final int CAPOEIRA_RADIUS = 64;
+    private static final int CAPOEIRA_HALF_WIDTH = 8;
+    private double capoeiraCharge;
+    private double capoeiraRingTime;
+    private double capoeiraPulseDelay;
     private double rootDuration;
-    private double katanaAttackCooldown;
     private double dashTimer;
     private double dashCooldown;
     private double dashX;
@@ -53,7 +66,6 @@ public class PlayerCharacter extends CharacterEntity {
     private double meleeCooldown;
     private double slashTimer;
     private double slashStartAngle;
-    private boolean spinningSlash;
     private boolean whiteMeleeSlash;
     private Facing facing = Facing.DOWN;
     private double walkTime;
@@ -72,6 +84,13 @@ public class PlayerCharacter extends CharacterEntity {
     }
 
     public void setShooting(boolean shooting) {
+        if (this.shooting && !shooting) {
+            if (capoeiraCharge >= CAPOEIRA_CHARGE_SECONDS) {
+                capoeiraRingTime = 0.8;
+                capoeiraPulseDelay = 0;
+            }
+            capoeiraCharge = 0;
+        }
         this.shooting = shooting;
     }
 
@@ -113,14 +132,27 @@ public class PlayerCharacter extends CharacterEntity {
 
     @Override
     public void update(double deltaSeconds) {
+        if (hasCapoeira && shooting) {
+            capoeiraCharge = Math.min(CAPOEIRA_CHARGE_SECONDS,
+                    capoeiraCharge + deltaSeconds);
+        }
+        pocketCooldown = Math.max(0, pocketCooldown - deltaSeconds);
+        headphonesCooldown = Math.max(0, headphonesCooldown - deltaSeconds);
+        bladeCooldown = Math.max(0, bladeCooldown - deltaSeconds);
+        if (!pickupNotices.isEmpty()) {
+            noticeTime -= deltaSeconds;
+            if (noticeTime <= 0) {
+                pickupNotices.remove();
+                noticeTime = 2;
+            }
+        }
         shotCooldown = Math.max(0, shotCooldown - deltaSeconds);
         if (overheatCooldown > 0) {
             overheatCooldown = Math.max(0, overheatCooldown - deltaSeconds);
             rechargeMagazine(deltaSeconds);
-        } else if (!shooting || hasKatana) {
+        } else if (!shooting) {
             rechargeMagazine(deltaSeconds);
         }
-        katanaAttackCooldown = Math.max(0, katanaAttackCooldown - deltaSeconds);
         dashCooldown = Math.max(0, dashCooldown - deltaSeconds);
         meleeCooldown = Math.max(0, meleeCooldown - deltaSeconds);
         slashTimer = Math.max(0, slashTimer - deltaSeconds);
@@ -214,7 +246,7 @@ public class PlayerCharacter extends CharacterEntity {
     }
 
     public Shot tryShoot() {
-        if (hasKatana || !shooting || shotCooldown > 0) {
+        if (katana || !shooting || shotCooldown > 0) {
             return null;
         }
 
@@ -229,10 +261,6 @@ public class PlayerCharacter extends CharacterEntity {
         double startX = x + aimX * (width / 2.0 + projectileSize);
         double startY = y + aimY * (height / 2.0 + projectileSize);
         boolean syringe = ThreadLocalRandom.current().nextDouble() < syringeChance;
-        if (hasCapoeira && ++capoeiraShotCount == 3) {
-            capoeiraShotCount = 0;
-            capoeiraSpinReady = true;
-        }
         return new Shot(startX, startY, aimX * SHOT_SPEED, aimY * SHOT_SPEED,
                 projectileSize, syringe, sleepHitsPerEnemy > 0, hasRootShots);
     }
@@ -289,10 +317,6 @@ public class PlayerCharacter extends CharacterEntity {
         }
     }
 
-    void enableKatana() {
-        hasKatana = true;
-    }
-
     void enableRootShots(double duration) {
         if (!Double.isFinite(duration) || duration <= 0) {
             throw new IllegalArgumentException("Root duration must be positive");
@@ -319,10 +343,31 @@ public class PlayerCharacter extends CharacterEntity {
         return hasPoisonTrail;
     }
 
-    boolean consumeCapoeiraSpin() {
-        boolean ready = capoeiraSpinReady;
-        capoeiraSpinReady = false;
-        return ready;
+    void updateCapoeiraRing(double deltaSeconds, List<Gilberto> gilbertos,
+            List<Antonio> antonios) {
+        double activeTime = Math.min(deltaSeconds, capoeiraRingTime);
+        while (capoeiraPulseDelay + 1e-9 < activeTime) {
+            damageOnRing(gilbertos);
+            damageOnRing(antonios);
+            capoeiraPulseDelay += CAPOEIRA_PULSE_INTERVAL;
+        }
+        capoeiraPulseDelay = Math.max(0, capoeiraPulseDelay - activeTime);
+        capoeiraRingTime -= activeTime;
+    }
+
+    private void damageOnRing(List<? extends CharacterEntity> enemies) {
+        for (CharacterEntity enemy : enemies) {
+            double dx = Math.abs(enemy.getX() - x);
+            double dy = Math.abs(enemy.getY() - y);
+            double hw = enemy.getWidth() / 2.0;
+            double hh = enemy.getHeight() / 2.0;
+            double nearest = Math.hypot(Math.max(0, dx - hw), Math.max(0, dy - hh));
+            double farthest = Math.hypot(dx + hw, dy + hh);
+            if (nearest <= CAPOEIRA_RADIUS + CAPOEIRA_HALF_WIDTH
+                    && farthest >= CAPOEIRA_RADIUS - CAPOEIRA_HALF_WIDTH) {
+                enemy.takeDamage(getDamage());
+            }
+        }
     }
 
     public void updateCompanions(List<Gilberto> enemies, double deltaSeconds) {
@@ -333,16 +378,86 @@ public class PlayerCharacter extends CharacterEntity {
 
     public void collectItem(SchoolItem item) {
         applyItem(item);
+        if (pickupNotices.isEmpty()) {
+            noticeTime = 2;
+        }
+        pickupNotices.add(item);
     }
 
-    public boolean tryKatanaAttack(List<Gilberto> enemies) {
-        if (!hasKatana || !shooting || katanaAttackCooldown > 0) {
-            return false;
+    SchoolItem currentPickup() {
+        return pickupNotices.peek();
+    }
+
+    void enableKatana() {
+        katana = true;
+    }
+
+    void swingKatana(List<Gilberto> gilbertos, List<Antonio> antonios) {
+        if (katana && shooting && shotCooldown == 0) {
+            shotCooldown = 1 / getAttackSpeed();
+            attackForward(gilbertos, getDamage() * 2, MELEE_RANGE, MELEE_HALF_ANGLE);
+            attackForward(antonios, getDamage() * 2, MELEE_RANGE, MELEE_HALF_ANGLE);
+            showMeleeSlash(aimX, aimY);
         }
-        katanaAttackCooldown = 1.0 / getAttackSpeed();
-        attackForward(enemies, getDamage(), 76, Math.PI / 3);
-        showSlash(false);
-        return true;
+    }
+
+    void enablePocket() {
+        pocket = true;
+    }
+
+    void enableHeadphones() {
+        headphones = true;
+    }
+
+    void enableBlade() {
+        blade = true;
+    }
+
+    void activateItems(List<Gilberto> gilbertos, List<Antonio> antonios) {
+        if (headphones && headphonesCooldown == 0) {
+            headphonesCooldown = 5;
+            attackForward(gilbertos, getDamage() * 3, 125, Math.PI);
+            attackForward(antonios, getDamage() * 3, 125, Math.PI);
+            showSpinningSlash();
+        }
+        if (blade && bladeCooldown == 0 && getHealth() > 5) {
+            bladeCooldown = 3;
+            takeDamage(5);
+            attackForward(gilbertos, getDamage() * 5, MELEE_RANGE, MELEE_HALF_ANGLE);
+            attackForward(antonios, getDamage() * 5, MELEE_RANGE, MELEE_HALF_ANGLE);
+            showMeleeSlash(aimX, aimY);
+        }
+        if (pocket && pocketCooldown == 0) {
+            pocketCooldown = 15;
+            collectItem(SchoolItem.randomTreasureItem());
+        }
+    }
+
+    void enableTwin() {
+        if (twin == null) {
+            twin = new PlayerCharacter(x, y);
+        }
+    }
+
+    PlayerCharacter getTwin() {
+        return twin;
+    }
+
+    Shot updateTwin(Room room, double deltaSeconds) {
+        if (twin == null) {
+            return null;
+        }
+        double targetX = Math.min(x + 28, room.getWidth() - Room.WALL_THICKNESS
+                - twin.width / 2.0);
+        if (Math.hypot(twin.x - x, twin.y - y) > 160) {
+            twin.setPosition(x, y);
+        }
+        room.moveEntityWithin(twin, targetX, y);
+        twin.setMovement(getMoveX(), getMoveY());
+        twin.setAim(aimX, aimY);
+        twin.setShooting(shooting);
+        twin.update(deltaSeconds);
+        return twin.tryShoot();
     }
 
     public boolean tryMeleeAttack(double horizontal, double vertical,
@@ -372,22 +487,16 @@ public class PlayerCharacter extends CharacterEntity {
         }
     }
 
-    private void showSlash(boolean spin) {
+    void showSpinningSlash() {
         slashTimer = SLASH_DURATION;
         slashStartAngle = Math.atan2(aimY, aimX);
-        spinningSlash = spin;
         whiteMeleeSlash = false;
     }
 
     private void showMeleeSlash(double horizontal, double vertical) {
         slashTimer = SLASH_DURATION;
         slashStartAngle = Math.atan2(vertical, horizontal);
-        spinningSlash = false;
         whiteMeleeSlash = true;
-    }
-
-    void showSpinningSlash() {
-        showSlash(true);
     }
 
     private void drawSlash(Graphics2D graphics) {
@@ -405,11 +514,7 @@ public class PlayerCharacter extends CharacterEntity {
         float opacity = (float) (1 - progress * 0.55);
         double scale = 0.8 + 0.2 * easedProgress;
         double rotation = slashStartAngle - Math.PI / 2;
-        if (spinningSlash) {
-            rotation += easedProgress * Math.PI * 2;
-        } else {
-            rotation += (easedProgress - 0.5) * KATANA_SWEEP_ANGLE;
-        }
+        rotation += easedProgress * Math.PI * 2;
         slashGraphics.setComposite(AlphaComposite.SrcOver.derive(opacity));
         slashGraphics.translate(x, y);
         slashGraphics.rotate(rotation);
@@ -449,6 +554,37 @@ public class PlayerCharacter extends CharacterEntity {
 
     @Override
     public void draw(Graphics2D graphics) {
+        drawArtwork(graphics);
+        drawName(graphics);
+    }
+
+    void drawArtwork(Graphics2D graphics) {
+        if (capoeiraRingTime > 0) {
+            Graphics2D ring = (Graphics2D) graphics.create();
+            ring.translate(x, y);
+            ring.setColor(new Color(44, 13, 61, 215));
+            ring.setStroke(new java.awt.BasicStroke(2 * CAPOEIRA_HALF_WIDTH));
+            ring.drawOval(-CAPOEIRA_RADIUS, -CAPOEIRA_RADIUS,
+                    2 * CAPOEIRA_RADIUS, 2 * CAPOEIRA_RADIUS);
+            ring.setColor(new Color(218, 112, 238));
+            ring.setStroke(new java.awt.BasicStroke(2));
+            ring.drawOval(-CAPOEIRA_RADIUS, -CAPOEIRA_RADIUS,
+                    2 * CAPOEIRA_RADIUS, 2 * CAPOEIRA_RADIUS);
+            ring.dispose();
+        }
+        if (capoeiraCharge > 0) {
+            graphics.setColor(Color.BLACK);
+            graphics.fillRect((int) x - 12, (int) y + 18, 24, 4);
+            graphics.setColor(capoeiraCharge >= CAPOEIRA_CHARGE_SECONDS
+                    ? Color.WHITE : new Color(218, 112, 238));
+            graphics.fillRect((int) x - 12, (int) y + 18,
+                    (int) (24 * capoeiraCharge / CAPOEIRA_CHARGE_SECONDS), 4);
+        }
+        if (twin != null) {
+            twin.drawArtwork(graphics);
+            graphics.setColor(new Color(244, 191, 70));
+            graphics.fillRect((int) twin.x - 6, (int) twin.y - 12, 12, 3);
+        }
         BufferedImage sprite = Sprites.player(facing, walkFrame);
         int left = (int) Math.round(x - sprite.getWidth() / 2.0);
         int top = (int) Math.round(y - sprite.getHeight() / 2.0);
@@ -467,6 +603,10 @@ public class PlayerCharacter extends CharacterEntity {
                     (int) Math.round(y - 1), 4, 3);
         }
 
+    }
+
+    void drawName(Graphics2D graphics) {
+        int top = (int) Math.round(y - Sprites.player(facing, walkFrame).getHeight() / 2.0);
         graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
         graphics.setColor(Color.WHITE);
         int nameWidth = graphics.getFontMetrics().stringWidth(NAME);

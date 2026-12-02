@@ -11,6 +11,9 @@ public final class Antonio extends CharacterEntity {
     private static final int SHOT_SIZE = 8;
 
     private double shotCooldown;
+    private double sleepTimer;
+    private double rootTimer;
+    private int sleepHits;
     private Facing facing = Facing.DOWN;
 
     public Antonio(double x, double y) {
@@ -19,6 +22,8 @@ public final class Antonio extends CharacterEntity {
 
     @Override
     public void update(double deltaSeconds) {
+        sleepTimer = Math.max(0, sleepTimer - deltaSeconds);
+        rootTimer = Math.max(0, rootTimer - deltaSeconds);
         shotCooldown = Math.max(0, shotCooldown - deltaSeconds);
     }
 
@@ -27,7 +32,7 @@ public final class Antonio extends CharacterEntity {
         double horizontal = player.getX() - x;
         double vertical = player.getY() - y;
         double distance = Math.hypot(horizontal, vertical);
-        if (distance <= MAX_SHOT_DISTANCE) {
+        if (sleepTimer > 0 || rootTimer > 0 || distance <= MAX_SHOT_DISTANCE) {
             setMovement(0, 0);
             return;
         }
@@ -48,7 +53,7 @@ public final class Antonio extends CharacterEntity {
         }
 
         updateFacing(horizontal, vertical);
-        if (distance > MAX_SHOT_DISTANCE || shotCooldown > 0) {
+        if (sleepTimer > 0 || distance > MAX_SHOT_DISTANCE || shotCooldown > 0) {
             return null;
         }
 
@@ -65,14 +70,22 @@ public final class Antonio extends CharacterEntity {
         takeDamage(shot.isSyringe() ? getHealth() : damage);
     }
 
+    void receiveShot(Shot shot, PlayerCharacter player) {
+        receiveShot(shot, player.getDamage());
+        if (shot.isRootShot()) {
+            rootTimer = player.getRootDuration();
+        }
+        if (shot.isSleepShot() && ++sleepHits >= player.getSleepHitsPerEnemy()) {
+            sleepHits = 0;
+            sleepTimer = player.getSleepDuration();
+        }
+    }
+
     @Override
     public void draw(Graphics2D graphics) {
-        BufferedImage sprite = Sprites.enemy(facing, 0);
+        BufferedImage sprite = Sprites.rangedEnemy(facing, 0);
         int left = (int) Math.round(x - sprite.getWidth() / 2.0);
         int top = (int) Math.round(y - sprite.getHeight() / 2.0);
-        graphics.setColor(new Color(65, 205, 225));
-        graphics.drawOval(left - 3, top - 3,
-                sprite.getWidth() + 6, sprite.getHeight() + 6);
         graphics.drawImage(sprite, left, top, null);
     }
 

@@ -10,6 +10,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
+import java.awt.image.BufferedImage;
 import java.util.HashSet;
 import java.util.Set;
 import javax.swing.AbstractAction;
@@ -27,10 +28,18 @@ public final class GamePanel extends JPanel {
     private enum Screen {
         MENU,
         CONTROLS,
-        PLAYING
+        PLAYING,
+        VICTORY,
+        DEFEAT
     }
 
-    private final Dungeon dungeon = new Dungeon(ROOM_WIDTH, ROOM_HEIGHT);
+    private static final int WORLD_PIXEL_SIZE = 2;
+    private final BufferedImage worldFrame = new BufferedImage(
+            ROOM_WIDTH / WORLD_PIXEL_SIZE, ROOM_HEIGHT / WORLD_PIXEL_SIZE,
+            BufferedImage.TYPE_INT_RGB);
+
+    private static final int RETRY_BUTTON_Y = 320;
+    private Dungeon dungeon = new Dungeon(ROOM_WIDTH, ROOM_HEIGHT);
     private final Set<String> pressedKeys = new HashSet<>();
     private final Timer timer;
     private Screen screen = Screen.MENU;
@@ -46,13 +55,23 @@ public final class GamePanel extends JPanel {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
-                if (event.getButton() != MouseEvent.BUTTON1) {
+                if (event.getButton() != MouseEvent.BUTTON1
+                        && event.getButton() != MouseEvent.BUTTON3) {
                     return;
                 }
                 updateMousePosition(event);
                 requestFocusInWindow();
-                if (screen == Screen.MENU) {
+                if (screen == Screen.PLAYING && event.getButton() == MouseEvent.BUTTON3) {
+                    dungeon.meleeAttack(mouseX, mouseY);
+                    checkRunEnd();
+                } else if (event.getButton() != MouseEvent.BUTTON1) {
+                    return;
+                } else if (screen == Screen.MENU) {
                     handleMenuClick(event.getX(), event.getY());
+                } else if (isRunOver()) {
+                    if (getMenuButtonBounds(RETRY_BUTTON_Y).contains(event.getPoint())) {
+                        retry();
+                    }
                 } else if (screen == Screen.CONTROLS) {
                     if (getControlsBackBounds().contains(event.getPoint())) {
                         screen = Screen.MENU;
@@ -61,10 +80,7 @@ public final class GamePanel extends JPanel {
                     mouseShooting = true;
                     updateMousePosition(event);
                     requestFocusInWindow();
-                } else if (event.getButton() == MouseEvent.BUTTON3) {
-                    updateMousePosition(event);
-                    dungeon.meleeAttack(mouseX, mouseY);
-                    requestFocusInWindow();
+
                 }
             }
 
@@ -122,7 +138,31 @@ public final class GamePanel extends JPanel {
         }
         player.setShooting(shooting);
         dungeon.update(deltaSeconds);
+        checkRunEnd();
         repaint();
+    }
+
+    private boolean isRunOver() {
+        return screen == Screen.VICTORY || screen == Screen.DEFEAT;
+    }
+
+    private void checkRunEnd() {
+        Room room = dungeon.getCurrentRoom();
+        if (dungeon.getPlayer().getHealth() == 0) {
+            screen = Screen.DEFEAT;
+        } else if (room.getType() == RoomType.BOSS && room.areEnemiesDefeated()) {
+            screen = Screen.VICTORY;
+        } else {
+            return;
+        }
+        pressedKeys.clear();
+        mouseShooting = false;
+    }
+
+    private void retry() {
+        dungeon = new Dungeon(ROOM_WIDTH, ROOM_HEIGHT);
+        startPlaying();
+        previousFrameNanos = System.nanoTime();
     }
 
     private boolean isPressed(String key) {
@@ -152,10 +192,31 @@ public final class GamePanel extends JPanel {
         bindKey("pressed RIGHT", "RIGHT", true);
         bindKey("released RIGHT", "RIGHT", false);
         bindKey("pressed SPACE", "SPACE", true);
+        bindKey("pressed E", "E", true);
+        bindKey("released E", "E", false);
         bindKey("released SPACE", "SPACE", false);
+        Runnable clearRoom = () -> {
+            if (screen == Screen.PLAYING) {
+                dungeon.getCurrentRoom().defeatAllEnemies();
+                checkRunEnd();
+                repaint();
+            }
+        };
+        bind("ctrl pressed 0", "clearRoom", clearRoom);
+        bind("ctrl pressed NUMPAD0", "clearRoom", clearRoom);
+        bind("pressed R", "resetRun", () -> {
+            if ((screen == Screen.PLAYING || isRunOver())
+                    && !pressedKeys.contains("R")) {
+                retry();
+                pressedKeys.add("R");
+            }
+        });
+        bindKey("released R", "R", false);
         bind("pressed ENTER", "ENTER", () -> {
             if (screen == Screen.MENU) {
                 startPlaying();
+            } else if (isRunOver()) {
+                retry();
             }
         });
         bind("pressed ESCAPE", "ESCAPE", () -> {
@@ -171,10 +232,12 @@ public final class GamePanel extends JPanel {
 
     private void bindKey(String keyStroke, String key, boolean pressed) {
         bind(keyStroke, keyStroke, () -> {
-            if (pressed) {
+            if (pressed && screen == Screen.PLAYING) {
                 boolean newlyPressed = pressedKeys.add(key);
                 if (newlyPressed && "SPACE".equals(key)) {
                     dungeon.dash();
+                } else if (newlyPressed && "E".equals(key)) {
+                    dungeon.getCurrentRoom().activateItems();
                 }
             } else {
                 pressedKeys.remove(key);
@@ -214,23 +277,37 @@ public final class GamePanel extends JPanel {
             return;
         }
 
-        dungeon.draw(g);
+        drawWorld(g, false);
+        if (isRunOver()) {
+            g.setColor(new Color(14, 22, 34, 195));
+            g.fillRect(0, 0, ROOM_WIDTH, ROOM_HEIGHT);
+            g.setColor(new Color(244, 226, 178));
+            g.setFont(new Font(Font.SERIF, Font.BOLD, 44));
+            drawCentered(g, screen == Screen.DEFEAT ? "Game over" : "Congratulations!", 245);
+            g.setColor(Color.WHITE);
+            g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 18));
+            String result = screen == Screen.DEFEAT
+                    ? "You fell in room " + dungeon.getCurrentRoomNumber() + "."
+                    : "You defeated the Headmaster.";
+            drawCentered(g, result, 280);
+            drawMenuButton(g, "Retry", RETRY_BUTTON_Y);
+            g.dispose();
+            return;
+        }
         g.setColor(Color.WHITE);
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
         g.drawString("Little Room", 16, 26);
 
         Room currentRoom = dungeon.getCurrentRoom();
-        String roomText = currentRoom.getType() == RoomType.GALLERY
-                ? currentRoom.getType().getDisplayName()
-                : "Room " + dungeon.getCurrentRoomNumber()
+        String roomText = "Room " + dungeon.getCurrentRoomNumber()
                         + " / " + dungeon.getNumberedRoomCount();
         int roomTextWidth = g.getFontMetrics().stringWidth(roomText);
         g.drawString(roomText, ROOM_WIDTH - 16 - roomTextWidth, 26);
 
         g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
-        g.drawString("Move: WASD    Shoot: arrows or left mouse    Dash: Space    Melee: right mouse",
+        g.drawString("Move: WASD    Shoot: arrows or left mouse    Dash: Space    Melee: right mouse    Reset: R",
             16, 48);
-        if (dungeon.getCurrentRoomType() == RoomType.TREASURE) {
+        if (currentRoom.getType() == RoomType.TREASURE || currentRoom.getType() == RoomType.BOSS) {
             g.setColor(new Color(235, 205, 125));
             String treasureText = dungeon.getCurrentRoomType().getDisplayName();
             int treasureTextWidth = g.getFontMetrics().stringWidth(treasureText);
@@ -277,14 +354,45 @@ public final class GamePanel extends JPanel {
                 + "    Damage: " + player.getDamage()
                 + "    Attack: " + player.getAttackSpeed() + " shots/s",
                 16, 118);
+        SchoolItem pickup = player.currentPickup();
+        if (pickup != null) {
+            g.setColor(new Color(26, 19, 32, 245));
+            g.fillRoundRect(250, 4, 300, 56, 12, 12);
+            g.setFont(new Font(Font.SERIF, Font.BOLD, 20));
+            g.setColor(pickup.getRarityColor());
+            drawCentered(g, pickup.getDisplayName(), 29);
+            g.setFont(new Font(Font.SANS_SERIF, Font.ITALIC, 14));
+            g.setColor(Color.WHITE);
+            drawCentered(g, pickup.getFlavorText().isEmpty()
+                    ? pickup.getRarityName() : pickup.getFlavorText(), 49);
+        }
         g.dispose();
+    }
+
+    private void drawWorld(Graphics2D graphics, boolean backgroundOnly) {
+        Graphics2D world = worldFrame.createGraphics();
+        world.scale(1.0 / WORLD_PIXEL_SIZE, 1.0 / WORLD_PIXEL_SIZE);
+        world.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        world.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON);
+        if (backgroundOnly) {
+            dungeon.drawStartingRoomBackground(world);
+        } else {
+            dungeon.getCurrentRoom().drawArtwork(world);
+        }
+        world.dispose();
+        graphics.drawImage(worldFrame, 0, 0, ROOM_WIDTH, ROOM_HEIGHT, null);
+        if (!backgroundOnly) {
+            dungeon.getCurrentRoom().drawLabels(graphics);
+        }
     }
 
     private void drawMenu(Graphics2D graphics) {
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
-        dungeon.drawStartingRoomBackground(g);
+        drawWorld(g, true);
         g.setColor(new Color(14, 22, 34, 145));
         g.fillRect(0, 0, ROOM_WIDTH, ROOM_HEIGHT);
 
@@ -304,6 +412,11 @@ public final class GamePanel extends JPanel {
         drawMenuButton(g, "Controles", 350);
         drawMenuButton(g, "Sair", 400);
         g.dispose();
+    }
+
+    private void drawCentered(Graphics2D graphics, String text, int y) {
+        int width = graphics.getFontMetrics().stringWidth(text);
+        graphics.drawString(text, (ROOM_WIDTH - width) / 2, y);
     }
 
     private void drawMenuButton(Graphics2D graphics, String label, int y) {
@@ -349,7 +462,7 @@ public final class GamePanel extends JPanel {
     }
 
     private void drawControlsScreen(Graphics2D graphics) {
-        dungeon.drawStartingRoomBackground(graphics);
+        drawWorld(graphics, true);
         graphics.setColor(new Color(14, 22, 34, 175));
         graphics.fillRect(0, 0, ROOM_WIDTH, ROOM_HEIGHT);
         graphics.setColor(new Color(238, 219, 165));
@@ -362,10 +475,10 @@ public final class GamePanel extends JPanel {
         graphics.setColor(new Color(220, 228, 225));
         int y = 180;
         drawControlRow(graphics, "W A S D", "Mover", y);
-        drawControlRow(graphics, "Setas", "Atirar ou usar katana", y += 48);
+        drawControlRow(graphics, "Setas", "Atirar", y += 48);
         drawControlRow(graphics, "Botao esquerdo", "Mirar e atirar", y += 48);
-        drawControlRow(graphics, "Espaco", "Usar item ativo", y += 48);
-        drawControlRow(graphics, "Esc", "Voltar ao menu", y += 48);
+        drawControlRow(graphics, "Espaco / E", "Dash / usar itens ativos", y += 48);
+        drawControlRow(graphics, "R / Esc", "Reiniciar / voltar ao menu", y += 48);
 
         java.awt.Rectangle backBounds = getControlsBackBounds();
         boolean hovered = backBounds.contains(mouseX, mouseY);
@@ -424,3 +537,5 @@ public final class GamePanel extends JPanel {
         }
 
 }
+
+
