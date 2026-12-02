@@ -144,9 +144,9 @@ with linked movement and aim and a shared health pool.
 
 Other systems:
 
-- SQL Injection: 10% of shots become syringes; a syringe kills normal enemies on hit and deals regular shot damage to the Headmaster.
-- Pantufas: sleep hit counter per enemy; 3 hits => 2 s sleep (no contact damage). The Headmaster is immune.
-- Cabelo: every shot roots the enemy for 2 s.
+- SQL Injection: 2% of shots become syringes; a syringe kills normal enemies on hit and deals 3x shot damage to the Headmaster.
+- Pantufas: sleep hit counter per enemy; 5 hits sleep normal enemies for 2 s, 15 hits sleep the Headmaster.
+- Cabelo: 4 hits root normal enemies for 2 s; the Headmaster requires 12 hits.
 - Capoeira charges during held fire (2 s). Release at full charge for a moving
   64 px radius ring that pulses every 0.2 s for 0.8 s against both enemy types.
 - Malagetas: while moving >= 2 px, spawn a cloud every 0.3 s; cloud radius 30,

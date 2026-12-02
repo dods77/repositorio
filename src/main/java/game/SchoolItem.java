@@ -323,26 +323,27 @@ public abstract class SchoolItem {
 
     public static final class PantufasItem extends SchoolItem {
         public PantufasItem() {
-            super("Pantufas", Rarity.COMUM, "3 tiros adormecem inimigos comuns por 2 segundos",
+            super("Pantufas", Rarity.COMUM,
+                    "5 tiros adormecem inimigos; 15 no chefe (2 s)",
                     0, 0, 0);
         }
 
         @Override
         public void applySpecialEffect(PlayerCharacter player) {
-            player.enableSleepShots(3, 2);
+            player.enableSleepShots(5, 15, 2);
         }
     }
 
     public static final class SqlInjectionItem extends SchoolItem {
         public SqlInjectionItem() {
             super("SQL Injection", Rarity.RARO,
-                    "10% de chance de disparar uma seringa que derrota inimigos comuns",
+                    "2% de chance: seringa derrota inimigos comuns; causa 3x dano no chefe",
                     0, 0, 0);
         }
 
         @Override
         public void applySpecialEffect(PlayerCharacter player) {
-            player.enableSyringeShots(0.10);
+            player.enableSyringeShots(0.02);
         }
     }
 
@@ -361,12 +362,12 @@ public abstract class SchoolItem {
     public static final class CabeloItem extends SchoolItem {
         public CabeloItem() {
             super("Cabelo", Rarity.INCOMUM,
-                    "Tiros prendem inimigos por 2 segundos", 0, 0, 0);
+                    "4 tiros prendem inimigos; 12 no chefe (2 s)", 0, 0, 0);
         }
 
         @Override
         public void applySpecialEffect(PlayerCharacter player) {
-            player.enableRootShots(2);
+            player.enableRootShots(15, 30, 2);
         }
     }
 

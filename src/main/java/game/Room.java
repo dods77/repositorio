@@ -66,11 +66,14 @@ public class Room {
             itemDisplays.add(new ItemDisplay(SchoolItem.randomTreasureItem(),
                     width / 2, height / 2 + 60));
         }
+        createChurchProps();
+        if (number == 1) {
+            ensurePlayerSpawnIsClear();
+        }
         boss = type == RoomType.BOSS ? new Headmaster(width, height) : null;
         if (boss != null) {
             gilbertos.add(boss);
         }
-        createChurchProps();
         if (number > 1 && type == RoomType.NORMAL) {
             ThreadLocalRandom random = ThreadLocalRandom.current();
             int gilbertoCount = random.nextInt(1, 6);
@@ -83,6 +86,40 @@ public class Room {
             }
         }
         background = createBackground();
+    }
+
+    private void ensurePlayerSpawnIsClear() {
+        if (!isObstacleBlockedAt(player.getX(), player.getY(),
+                player.getWidth(), player.getHeight())) {
+            return;
+        }
+
+        double minX = WALL_THICKNESS + player.getWidth() / 2.0;
+        double maxX = width - minX;
+        double minY = WALL_THICKNESS + player.getHeight() / 2.0;
+        double maxY = height - minY;
+        double bestDistance = Double.POSITIVE_INFINITY;
+        double bestX = player.getX();
+        double bestY = player.getY();
+        for (double y = minY; y <= maxY; y += PATH_GRID_SIZE) {
+            for (double x = minX; x <= maxX; x += PATH_GRID_SIZE) {
+                if (isObstacleBlockedAt(x, y, player.getWidth(),
+                        player.getHeight())) {
+                    continue;
+                }
+                double distance = Math.hypot(x - player.getX(),
+                        y - player.getY());
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    bestX = x;
+                    bestY = y;
+                }
+            }
+        }
+        if (!Double.isFinite(bestDistance)) {
+            throw new IllegalStateException("No clear player spawn position");
+        }
+        player.setPosition(bestX, bestY);
     }
 
     private <T extends CharacterEntity> void spawnEnemy(T enemy, List<T> group,
@@ -567,7 +604,11 @@ public class Room {
                 Gilberto gilberto = gilbertoIterator.next();
                 if (overlaps(shot, gilberto)) {
                     gilberto.receiveShot(shot, player.getDamage(),
-                            player.getSleepHitsPerEnemy(), player.getSleepDuration(),
+                            player.getSleepHitsPerEnemy(),
+                            player.getSleepBossHitsPerEnemy(),
+                            player.getSleepDuration(),
+                            player.getRootHitsPerEnemy(),
+                            player.getRootBossHitsPerEnemy(),
                             player.getRootDuration());
                     shotIterator.remove();
                     if (removeDefeatedEnemy(gilberto)) {

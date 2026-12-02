@@ -15,7 +15,7 @@ Both enemies can be defeated with shots. Treasure rooms have no enemies.
 Room 16 is the Headmaster's arena. A halo signals an expanding ring of shots.
 Gold dots along the top or right wall mark the next bullet curtain. Line up
 with the break in the dots to slip through. At half health the rings get
-denser and the time between volleys drops from 1.4 to 1.1 seconds. The Headmaster has 3,500 HP and teleports when each curtain launches. A cyan ring marks his landing spot. SQL Injection syringes deal regular shot damage to him, and Pantufas cannot put him to sleep. Defeat him and click Retry on the congratulations screen to start a fresh run in room 1.
+denser and the time between volleys drops from 1.4 to 1.1 seconds. The Headmaster has 3,500 HP and teleports when each curtain launches. A cyan ring marks his landing spot. SQL Injection syringes deal triple shot damage to him. Pantufas and Cabelo can affect him, but need more hits than against regular enemies. Defeat him and click Retry on the congratulations screen to start a fresh run in room 1.
 
 For a compact, AI-oriented map of the architecture, systems, and conventions,
 see [`AGENTS.md`](AGENTS.md).

@@ -44,11 +44,14 @@ public class PlayerCharacter extends CharacterEntity {
     private boolean hasBackpack;
     private int projectileSize = SHOT_SIZE;
     private int sleepHitsPerEnemy;
+    private int sleepBossHitsPerEnemy;
     private double sleepDuration;
     private double syringeChance;
     private DroneFamiliar droneFamiliar;
     private CompanionCat companionCat;
     private boolean hasRootShots;
+    private int rootHitsPerEnemy;
+    private int rootBossHitsPerEnemy;
     private boolean hasCapoeira;
     private boolean hasPoisonTrail;
     private static final double CAPOEIRA_CHARGE_SECONDS = 2.0;
@@ -284,16 +287,23 @@ public class PlayerCharacter extends CharacterEntity {
         projectileSize = Math.max(1, (int) Math.round(projectileSize * multiplier));
     }
 
-    void enableSleepShots(int hitsPerEnemy, double duration) {
-        if (hitsPerEnemy <= 0 || !Double.isFinite(duration) || duration <= 0) {
+    void enableSleepShots(int hitsPerEnemy, int bossHitsPerEnemy,
+            double duration) {
+        if (hitsPerEnemy <= 0 || bossHitsPerEnemy <= 0
+                || !Double.isFinite(duration) || duration <= 0) {
             throw new IllegalArgumentException("Sleep shots require positive hits and duration");
         }
         sleepHitsPerEnemy = hitsPerEnemy;
+        sleepBossHitsPerEnemy = bossHitsPerEnemy;
         sleepDuration = duration;
     }
 
     int getSleepHitsPerEnemy() {
         return sleepHitsPerEnemy;
+    }
+
+    int getSleepBossHitsPerEnemy() {
+        return sleepBossHitsPerEnemy;
     }
 
     double getSleepDuration() {
@@ -302,6 +312,14 @@ public class PlayerCharacter extends CharacterEntity {
 
     double getRootDuration() {
         return rootDuration;
+    }
+
+    int getRootHitsPerEnemy() {
+        return rootHitsPerEnemy;
+    }
+
+    int getRootBossHitsPerEnemy() {
+        return rootBossHitsPerEnemy;
     }
 
     void enableSyringeShots(double chance) {
@@ -317,11 +335,16 @@ public class PlayerCharacter extends CharacterEntity {
         }
     }
 
-    void enableRootShots(double duration) {
-        if (!Double.isFinite(duration) || duration <= 0) {
-            throw new IllegalArgumentException("Root duration must be positive");
+    void enableRootShots(int hitsPerEnemy, int bossHitsPerEnemy,
+            double duration) {
+        if (hitsPerEnemy <= 0 || bossHitsPerEnemy <= 0
+                || !Double.isFinite(duration) || duration <= 0) {
+            throw new IllegalArgumentException(
+                    "Root shots require positive hits and duration");
         }
         hasRootShots = true;
+        rootHitsPerEnemy = hitsPerEnemy;
+        rootBossHitsPerEnemy = bossHitsPerEnemy;
         rootDuration = duration;
     }
 

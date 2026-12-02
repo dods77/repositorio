@@ -12,6 +12,7 @@ public class Gilberto extends CharacterEntity {
     private double sleepTimer;
     private double rootTimer;
     private int sleepHitCount;
+    private int rootHitCount;
     private Facing facing = Facing.LEFT;
     private double walkTime;
     private int walkFrame;
@@ -90,21 +91,31 @@ public class Gilberto extends CharacterEntity {
     }
 
     public void receiveShot(Shot shot, int damage, int sleepHitsRequired,
-            double sleepDuration, double rootDuration) {
-        if (shot.isSyringe() && !isBoss()) {
-            takeDamage(getHealth());
-            return;
+            int sleepBossHitsRequired, double sleepDuration,
+            int rootHitsRequired, int rootBossHitsRequired,
+            double rootDuration) {
+        if (shot.isSyringe()) {
+            takeDamage(isBoss() ? damage * 3 : getHealth());
+        } else {
+            takeDamage(damage);
         }
-        takeDamage(damage);
-        if (shot.isSleepShot() && sleepHitsRequired > 0 && !isBoss()) {
+        if (shot.isSleepShot()) {
+            int requiredHits = isBoss()
+                    ? sleepBossHitsRequired : sleepHitsRequired;
             sleepHitCount++;
-            if (sleepHitCount >= sleepHitsRequired) {
+            if (sleepHitCount >= requiredHits) {
                 sleepTimer = sleepDuration;
                 sleepHitCount = 0;
             }
         }
         if (shot.isRootShot()) {
-            rootTimer = Math.max(rootTimer, rootDuration);
+            int requiredHits = isBoss()
+                    ? rootBossHitsRequired : rootHitsRequired;
+            rootHitCount++;
+            if (rootHitCount >= requiredHits) {
+                rootTimer = Math.max(rootTimer, rootDuration);
+                rootHitCount = 0;
+            }
         }
     }
 
