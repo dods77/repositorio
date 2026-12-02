@@ -255,7 +255,7 @@ public class PlayerCharacter extends CharacterEntity {
         }
         shotCooldown = 0.00002 / getAttackSpeed();
         magazineAmmo--;
-        if (magazineAmmo == 0) {
+        if (magazineAmmo < 1) {
             overheatCooldown = OVERHEAT_DURATION;
         }
         double startX = x + aimX * (width / 2.0 + projectileSize);

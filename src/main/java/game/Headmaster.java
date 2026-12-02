@@ -19,9 +19,14 @@ final class Headmaster extends Gilberto {
     private double countdown = 1.1;
 
     Headmaster(int roomWidth, int roomHeight) {
-        super(roomWidth * 0.62, roomHeight / 2.0, 48, 62, 4200);
+        super(roomWidth * 0.62, roomHeight / 2.0, 48, 62, 3500);
         this.roomWidth = roomWidth;
         this.roomHeight = roomHeight;
+    }
+
+    @Override
+    protected boolean isBoss() {
+        return true;
     }
 
     void attack(double deltaSeconds, List<EnemyShot> shots) {
@@ -47,7 +52,7 @@ final class Headmaster extends Gilberto {
             }
         }
         volley++;
-        countdown += getHealth() > getMaxHealth() / 2 ? 1.2 : 0.9;
+        countdown += getHealth() > getMaxHealth() / 2 ? 1.4 : 1.1;
     }
 
     private int landingX() {

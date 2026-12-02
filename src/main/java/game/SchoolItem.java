@@ -323,7 +323,7 @@ public abstract class SchoolItem {
 
     public static final class PantufasItem extends SchoolItem {
         public PantufasItem() {
-            super("Pantufas", Rarity.COMUM, "3 tiros adormecem o inimigo por 2 segundos",
+            super("Pantufas", Rarity.COMUM, "3 tiros adormecem inimigos comuns por 2 segundos",
                     0, 0, 0);
         }
 
@@ -336,7 +336,7 @@ public abstract class SchoolItem {
     public static final class SqlInjectionItem extends SchoolItem {
         public SqlInjectionItem() {
             super("SQL Injection", Rarity.RARO,
-                    "10% de chance de disparar uma seringa que derrota o inimigo",
+                    "10% de chance de disparar uma seringa que derrota inimigos comuns",
                     0, 0, 0);
         }
 

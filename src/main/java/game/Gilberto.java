@@ -60,6 +60,10 @@ public class Gilberto extends CharacterEntity {
         moveWithin(room, movementTime);
     }
 
+    protected boolean isBoss() {
+        return false;
+    }
+
     protected boolean isRooted() {
         return rootTimer > 0;
     }
@@ -87,12 +91,12 @@ public class Gilberto extends CharacterEntity {
 
     public void receiveShot(Shot shot, int damage, int sleepHitsRequired,
             double sleepDuration, double rootDuration) {
-        if (shot.isSyringe()) {
+        if (shot.isSyringe() && !isBoss()) {
             takeDamage(getHealth());
             return;
         }
         takeDamage(damage);
-        if (shot.isSleepShot() && sleepHitsRequired > 0) {
+        if (shot.isSleepShot() && sleepHitsRequired > 0 && !isBoss()) {
             sleepHitCount++;
             if (sleepHitCount >= sleepHitsRequired) {
                 sleepTimer = sleepDuration;

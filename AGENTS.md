@@ -72,7 +72,7 @@ Main -> GamePanel (Swing Timer, 16 ms ~= 60 fps)
 | `CharacterEntity.java` | Health, max health, heal, move speed, damage, attack speed, movement clamping, stat mutations with validation. |
 | `PlayerCharacter.java` | Player stats/actions: shooting, dash, melee, drone, cat, slash visuals. |
 | `Gilberto.java` | Enemy: chases via `Room.getNextWaypoint`, contact damage, sleep/root status, shot handling. |
-| `Headmaster.java` | Teleporting Gilberto variant in room 16 with 4,200 HP, alternating radial volleys and gapped bullet curtains. After each curtain he jumps to the marked spot unless rooted. Volleys fire every 1.2 s, then every 0.9 s with denser rings at half health. Defeat opens the victory screen. Retry or Enter rebuilds the dungeon. |
+| `Headmaster.java` | Teleporting Gilberto variant in room 16 with 3,500 HP, alternating radial volleys and gapped bullet curtains. After each curtain he jumps to the marked spot unless rooted. Volleys fire every 1.4 s, then every 1.1 s with denser rings at half health. Defeat opens the victory screen. Retry or Enter rebuilds the dungeon. |
 | `Antonio.java` | Ranged enemy: 1-3 per normal room, random spawn positions, approaches beyond firing range, no contact damage. |
 | `EnemyShot.java` | Antonio's projectile: deals damage to the player and disappears outside the room. |
 | `Shot.java` | Projectile: velocity, size, syringe/sleep/root flags, sprite drawing (`syringe` drawn pink). |
@@ -90,7 +90,7 @@ Main -> GamePanel (Swing Timer, 16 ms ~= 60 fps)
 - Every 5th room (5, 10, 15) is `TREASURE`: treasure rug + pedestal baked into
   the background, one random item displayed at `(width/2, height/2 + 60)`.
 - Normal rooms with `number > 1` spawn 1..5 Gilbertos and 1..3 Antonios at random
-  positions; treasure
+  positions clear of solid props and door approaches; treasure
   rooms are excluded. Room 1 has no enemies.
 - Doors: `number < roomCount` gives a right door. Rooms numbered above 1 have a left door.
 - `Dungeon.moveThroughDoor` clears shots (and poison) on both rooms, changes
@@ -144,8 +144,8 @@ with linked movement and aim and a shared health pool.
 
 Other systems:
 
-- SQL Injection: 10% of shots become syringes; a syringe kills on hit.
-- Pantufas: sleep hit counter per enemy; 3 hits => 2 s sleep (no contact damage).
+- SQL Injection: 10% of shots become syringes; a syringe kills normal enemies on hit and deals regular shot damage to the Headmaster.
+- Pantufas: sleep hit counter per enemy; 3 hits => 2 s sleep (no contact damage). The Headmaster is immune.
 - Cabelo: every shot roots the enemy for 2 s.
 - Capoeira charges during held fire (2 s). Release at full charge for a moving
   64 px radius ring that pulses every 0.2 s for 0.8 s against both enemy types.

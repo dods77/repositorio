@@ -15,7 +15,7 @@ Both enemies can be defeated with shots. Treasure rooms have no enemies.
 Room 16 is the Headmaster's arena. A halo signals an expanding ring of shots.
 Gold dots along the top or right wall mark the next bullet curtain. Line up
 with the break in the dots to slip through. At half health the rings get
-denser and the time between volleys drops from 1.2 to 0.9 seconds. The Headmaster has 4,200 HP and teleports when each curtain launches. A cyan ring marks his landing spot. Defeat him and click Retry on the congratulations screen to start a fresh run in room 1.
+denser and the time between volleys drops from 1.4 to 1.1 seconds. The Headmaster has 3,500 HP and teleports when each curtain launches. A cyan ring marks his landing spot. SQL Injection syringes deal regular shot damage to him, and Pantufas cannot put him to sleep. Defeat him and click Retry on the congratulations screen to start a fresh run in room 1.
 
 For a compact, AI-oriented map of the architecture, systems, and conventions,
 see [`AGENTS.md`](AGENTS.md).
@@ -92,7 +92,7 @@ smaller, symmetric white-and-cyan slash frames quickly in the cursor direction.
 The player starts with 100 HP, moves at 220 units per second, deals 5 damage
 per shot, and fires 3 shots per second. The staff has a 64-shot magazine that
 recharges at 16 shots per second and overheats for 1 second if emptied by
-continuous fire. A melee kill instantly refills the magazine and clears
+continuous fire. Keep holding fire to resume shooting after overheat. A melee kill instantly refills the magazine and clears
 overheat. HP, speed, damage, and attack speed
 (shots per second) are reusable character attributes. Gilberto starts with
 100 HP, moves at 165 units per second, and deals 1 contact damage per second.

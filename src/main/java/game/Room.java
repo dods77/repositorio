@@ -24,7 +24,7 @@ public class Room {
     static final int DOOR_HALF_HEIGHT = 48;
     static final int WALL_THICKNESS = 20;
     private static final int PATH_GRID_SIZE = 16;
-    private static final double ANTONIO_SPAWN_CLEARANCE = 48;
+    private static final double ENEMY_SPAWN_CLEARANCE = 48;
     private static final double ENEMY_ITEM_DROP_CHANCE = 0.10;
     private static final double CHURCH_PROP_CENTER_CHANCE = 0.10;
     private static final double CHURCH_PROP_BORDER_CHANCE = 0.10;
@@ -71,69 +71,56 @@ public class Room {
             gilbertos.add(boss);
         }
         createChurchProps();
-        double[][] spawnPoints = {
-            {width * 0.82, height * 0.32},
-            {width * 0.18, height * 0.32},
-            {width * 0.82, height * 0.68},
-            {width * 0.18, height * 0.68},
-            {width * 0.50, height * 0.18}
-        };
         if (number > 1 && type == RoomType.NORMAL) {
-            int gilbertoCount = ThreadLocalRandom.current().nextInt(1, 6);
-            for (int index = 0; index < gilbertoCount; index++) {
-                gilbertos.add(new Gilberto(spawnPoints[index][0], spawnPoints[index][1]));
-            }
             ThreadLocalRandom random = ThreadLocalRandom.current();
+            int gilbertoCount = random.nextInt(1, 6);
+            for (int i = 0; i < gilbertoCount; i++) {
+                spawnEnemy(new Gilberto(0, 0), gilbertos, random);
+            }
             int antonioCount = random.nextInt(1, 4);
-            for (int index = 0; index < antonioCount; index++) {
-                antonios.add(createRandomAntonio(random));
+            for (int i = 0; i < antonioCount; i++) {
+                spawnEnemy(new Antonio(0, 0), antonios, random);
             }
         }
         background = createBackground();
     }
 
-    private Antonio createRandomAntonio(ThreadLocalRandom random) {
-        double minimumX = WALL_THICKNESS + 10;
-        double maximumX = width - WALL_THICKNESS - 10;
-        double minimumY = WALL_THICKNESS + 16;
-        double maximumY = height - WALL_THICKNESS - 16;
-        if (maximumX <= minimumX) {
-            minimumX = width / 2.0;
-            maximumX = minimumX;
-        }
-        if (maximumY <= minimumY) {
-            minimumY = height / 2.0;
-            maximumY = minimumY;
+    private <T extends CharacterEntity> void spawnEnemy(T enemy, List<T> group,
+            ThreadLocalRandom random) {
+        int minX = WALL_THICKNESS + (enemy.getWidth() + 1) / 2;
+        int minY = WALL_THICKNESS + (enemy.getHeight() + 1) / 2;
+        int maxX = width - minX;
+        int maxY = height - minY;
+        if (minX > maxX || minY > maxY) {
+            return;
         }
 
-        Antonio bestCandidate = null;
-        double bestClearance = -1;
         for (int attempt = 0; attempt < 100; attempt++) {
-            double x = maximumX == minimumX
-                    ? minimumX : random.nextDouble(minimumX, maximumX);
-            double y = maximumY == minimumY
-                    ? minimumY : random.nextDouble(minimumY, maximumY);
-            Antonio candidate = new Antonio(x, y);
-            if (isObstacleBlockedAt(x, y, candidate.getWidth(),
-                    candidate.getHeight())) {
-                continue;
-            }
-            double clearance = getAntonioSpawnClearance(candidate);
-            if (clearance >= ANTONIO_SPAWN_CLEARANCE) {
-                return candidate;
-            }
-            if (clearance > bestClearance) {
-                bestCandidate = candidate;
-                bestClearance = clearance;
+            enemy.setPosition(random.nextInt(minX, maxX + 1),
+                    random.nextInt(minY, maxY + 1));
+            if (canSpawn(enemy)) {
+                group.add(enemy);
+                return;
             }
         }
-        if (bestCandidate != null) {
-            return bestCandidate;
+        for (int y = minY; y <= maxY; y += PATH_GRID_SIZE) {
+            for (int x = minX; x <= maxX; x += PATH_GRID_SIZE) {
+                enemy.setPosition(x, y);
+                if (canSpawn(enemy)) {
+                    group.add(enemy);
+                    return;
+                }
+            }
         }
-        return new Antonio(width / 2.0, height / 2.0 + 80);
     }
 
-    private double getAntonioSpawnClearance(Antonio candidate) {
+    private boolean canSpawn(CharacterEntity candidate) {
+        if (isObstacleBlockedAt(candidate.getX(), candidate.getY(),
+                candidate.getWidth(), candidate.getHeight())
+                || isNearDoorway(candidate.getX(), candidate.getY(),
+                        candidate.getHeight())) {
+            return false;
+        }
         double clearance = Math.hypot(candidate.getX() - player.getX(),
                 candidate.getY() - player.getY());
         for (Gilberto gilberto : gilbertos) {
@@ -146,7 +133,7 @@ public class Room {
                     Math.hypot(candidate.getX() - antonio.getX(),
                             candidate.getY() - antonio.getY()));
         }
-        return clearance;
+        return clearance >= ENEMY_SPAWN_CLEARANCE;
     }
 
     public int getWidth() {
